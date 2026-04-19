@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Budget Guard</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Budget Guard" />
+  <link rel="manifest" href="manifest.json" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root{
+      --bg:#f8fafc; --card:#fff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0;
+      --soft:#f1f5f9; --primary:#0f172a; --good:#16a34a; --bad:#dc2626;
+      --shadow:0 8px 28px rgba(15,23,42,.06); --radius:22px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
+    .wrap{max-width:1360px;margin:0 auto;padding:18px}
+    .topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+    h1{margin:0;font-size:32px;letter-spacing:-.03em}
+    .sub{margin-top:6px;color:var(--muted);max-width:760px}
+    .btn{border:1px solid var(--border);background:#fff;border-radius:16px;padding:12px 16px;font-weight:700;cursor:pointer}
+    .btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+    .btn.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
+    .btn:disabled{opacity:.6;cursor:not-allowed}
+    .grid4,.grid3,.grid2{display:grid;gap:16px}
+    .grid4{grid-template-columns:repeat(4,1fr);margin-top:22px}
+    .grid3{grid-template-columns:repeat(3,1fr)}
+    .grid2{grid-template-columns:repeat(2,1fr)}
+    .span2{grid-column:span 2}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+    .stat{padding:18px;display:flex;justify-content:space-between;align-items:center}
+    .label{font-size:14px;color:var(--muted)}
+    .value{font-size:28px;font-weight:800;margin-top:6px}
+    .icon{width:46px;height:46px;border-radius:18px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:20px}
+    .tabs{display:flex;gap:10px;background:#fff;padding:8px;border-radius:18px;border:1px solid var(--border);margin:20px 0 16px;position:sticky;top:0;z-index:10}
+    .tab{flex:1;padding:12px 14px;border-radius:14px;border:none;background:transparent;font-weight:800;cursor:pointer}
+    .tab.active{background:var(--soft)}
+    .section{display:none}
+    .section.active{display:block}
+    .card-head{padding:18px 20px 0;font-size:19px;font-weight:800}
+    .card-body{padding:18px 20px 20px}
+    .muted{color:var(--muted)}
+    .split{display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    input,select,textarea{width:100%;padding:12px 14px;border:1px solid var(--border);border-radius:14px;background:#fff;font:inherit;color:var(--text)}
+    .field{display:flex;flex-direction:column;gap:8px}
+    .field label{font-size:14px;font-weight:700}
+    .form-grid{display:grid;gap:14px}
+    .progress{height:11px;background:var(--soft);border-radius:999px;overflow:hidden}
+    .bar{height:100%;background:var(--primary);border-radius:999px}
+    .budget-line{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+    .list{display:flex;flex-direction:column;gap:12px}
+    .item{display:flex;justify-content:space-between;align-items:center;gap:16px;border:1px solid var(--border);border-radius:18px;padding:14px}
+    .tiny{font-size:12px;color:var(--muted)}
+    .amt.income{color:var(--good);font-weight:800}
+    .amt.expense{color:var(--bad);font-weight:800}
+    .budget-grid,.forecast-grid,.control-grid{display:grid;gap:14px}
+    .budget-grid{grid-template-columns:repeat(2,1fr)}
+    .forecast-grid{grid-template-columns:repeat(4,1fr)}
+    .control-grid{grid-template-columns:repeat(4,1fr)}
+    .box{border:1px solid var(--border);border-radius:18px;padding:14px}
+    .soft{background:var(--soft)}
+    .danger-link{background:none;border:none;color:var(--bad);font-weight:700;cursor:pointer}
+    .pill{display:inline-flex;align-items:center;gap:8px;background:var(--soft);padding:10px 12px;border-radius:16px;color:var(--text);font-size:14px}
+    .modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:999}
+    .modal.show{display:flex}
+    .modal-card{width:100%;max-width:560px;background:#fff;border-radius:28px;padding:24px;box-shadow:0 20px 60px rgba(15,23,42,.25)}
+    .notice{padding:12px 14px;border-radius:16px;background:var(--soft);font-size:14px}
+    @media (max-width:1100px){
+      .grid4,.grid3,.budget-grid,.forecast-grid,.control-grid{grid-template-columns:repeat(2,1fr)}
+      .span2{grid-column:span 2}
+    }
+    @media (max-width:720px){
+      .wrap{padding:12px}
+      .grid4,.grid3,.grid2,.budget-grid,.forecast-grid,.control-grid{grid-template-columns:1fr}
+      .tabs{flex-direction:column;position:static}
+      h1{font-size:26px}
+      .value{font-size:24px}
+      .span2{grid-column:span 1}
+      .split.mobile-stack{flex-direction:column;align-items:flex-start}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>Budget Guard</h1>
+        <div class="sub">Works on computer and phone. Track money, plan ahead, and add friction around gambling spend with features that are simple and actually useful.</div>
+      </div>
+      <div class="row">
+        <button class="btn" id="installBtn" style="display:none">Install App</button>
+        <button class="btn" id="exportBtn">Export Data</button>
+        <button class="btn" id="importBtn">Import Data</button>
+        <button class="btn" id="resetBtn">Reset Demo</button>
+        <button class="btn danger" id="emergencyBtn">Emergency Lock</button>
+        <input id="importFile" type="file" accept=".json" style="display:none" />
+      </div>
+    </div>
+
+    <div class="grid4">
+      <div class="card"><div class="stat"><div><div class="label">Month Income</div><div class="value" id="statIncome">$0</div></div><div class="icon">💼</div></div></div>
+      <div class="card"><div class="stat"><div><div class="label">Month Expenses</div><div class="value" id="statExpenses">$0</div></div><div class="icon">💸</div></div></div>
+      <div class="card"><div class="stat"><div><div class="label">Month Net</div><div class="value" id="statNet">$0</div></div><div class="icon">📈</div></div></div>
+      <div class="card"><div class="stat"><div><div class="label">Starting Balance</div><div class="value" id="statStart">$0</div></div><div class="icon">🏦</div></div></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="dashboard">Dashboard</button>
+      <button class="tab" data-tab="transactions">Transactions</button>
+      <button class="tab" data-tab="budget">Budget</button>
+      <button class="tab" data-tab="forecast">Forecast</button>
+      <button class="tab" data-tab="control">Stop Gambling</button>
+    </div>
+
+    <section class="section active" id="dashboard">
+      <div class="grid3">
+        <div class="card span2">
+          <div class="card-head">Income vs Expenses</div>
+          <div class="card-body"><canvas id="barChart" height="110"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head">Current Month</div>
+          <div class="card-body">
+            <div class="split tiny" style="font-size:14px"><span>Budget used</span><span id="budgetUsedPct">0%</span></div>
+            <div class="progress" style="margin-top:8px;margin-bottom:18px"><div class="bar" id="budgetUsedBar" style="width:0%"></div></div>
+            <div class="form-grid tiny" style="gap:10px;font-size:14px">
+              <div class="split"><span>Planned income</span><strong id="plannedIncome">$0</strong></div>
+              <div class="split"><span>Spent</span><strong id="plannedSpent">$0</strong></div>
+              <div class="split"><span>Remaining</span><strong id="plannedRemaining">$0</strong></div>
+              <div class="split"><span>Savings target</span><strong id="plannedGoal">$0</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid3" style="margin-top:16px">
+        <div class="card span2">
+          <div class="card-head">Budget by Category</div>
+          <div class="card-body" id="budgetByCategory"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">Spending Mix</div>
+          <div class="card-body"><canvas id="pieChart" height="260"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="transactions">
+      <div class="grid3">
+        <div class="card">
+          <div class="card-head">Add Transaction</div>
+          <div class="card-body">
+            <div class="form-grid">
+              <div class="field"><label>Date</label><input type="date" id="tDate" /></div>
+              <div class="field"><label>Type</label><select id="tType"><option value="expense">Expense</option><option value="income">Income</option></select></div>
+              <div class="field"><label>Category</label><select id="tCategory"></select></div>
+              <div class="field"><label>Name</label><input id="tName" placeholder="Gas, Rent, Paycheck" /></div>
+              <div class="field"><label>Amount</label><input id="tAmount" type="number" placeholder="0" step="0.01" /></div>
+              <button class="btn primary" id="addTransactionBtn">Add Transaction</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card span2">
+          <div class="card-head">Transactions</div>
+          <div class="card-body">
+            <div class="grid2" style="margin-bottom:16px">
+              <div class="field">
+                <label>Month</label>
+                <select id="monthPicker"></select>
+              </div>
+              <div class="field">
+                <label>Search Name</label>
+                <input id="searchTransactions" placeholder="Search transactions" />
+              </div>
+            </div>
+            <div class="list" id="transactionList"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="budget">
+      <div class="grid3">
+        <div class="card">
+          <div class="card-head">Monthly Settings</div>
+          <div class="card-body">
+            <div class="form-grid">
+              <div class="field"><label>Starting Balance</label><input type="number" id="startingBalance" step="0.01" /></div>
+              <div class="field"><label>Monthly Income</label><input type="number" id="monthlyIncome" step="0.01" /></div>
+              <div class="field"><label>Fixed Expenses</label><input type="number" id="monthlyFixedExpenses" step="0.01" /></div>
+              <div class="field"><label>Savings Goal</label><input type="number" id="monthlySavingsGoal" step="0.01" /></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card span2">
+          <div class="card-head">Category Budgets</div>
+          <div class="card-body">
+            <div class="row" style="margin-bottom:16px">
+              <input id="newCategory" placeholder="New category" />
+              <button class="btn" id="addCategoryBtn">Add Category</button>
+            </div>
+            <div class="budget-grid" id="budgetEditor"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="forecast">
+      <div class="grid3">
+        <div class="card span2">
+          <div class="card-head">Projected Balance</div>
+          <div class="card-body"><canvas id="lineChart" height="110"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head">Forecast Controls</div>
+          <div class="card-body">
+            <div class="field"><label>Months Ahead</label><input type="number" id="forecastMonths" min="1" max="60" /></div>
+            <div class="notice" style="margin-top:16px">Projection uses starting balance, recent transaction history, monthly income, fixed expenses, and your savings goal.</div>
+            <div class="form-grid tiny" style="gap:10px;font-size:14px;margin-top:16px">
+              <div class="split"><span>Projected monthly net</span><strong id="projectedMonthlyNet">$0</strong></div>
+              <div class="split"><span>Ending balance</span><strong id="endingBalance">$0</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-head">Forecast Table</div>
+        <div class="card-body"><div class="forecast-grid" id="forecastGrid"></div></div>
+      </div>
+    </section>
+
+    <section class="section" id="control">
+      <div class="grid3">
+        <div class="card span2">
+          <div class="card-head">Stop Gambling Control Center</div>
+          <div class="card-body" style="display:grid;gap:16px">
+            <div class="grid2">
+              <div class="box soft">
+                <div class="label">Gambling this month</div>
+                <div style="font-size:28px;font-weight:800" id="gamblingThisMonth">$0</div>
+                <div class="muted" id="gamblingCapLabel">Cap: $0</div>
+                <div class="progress" style="margin-top:12px"><div class="bar" id="gamblingCapBar" style="width:0%"></div></div>
+              </div>
+              <div class="box soft">
+                <div class="label">Status</div>
+                <div style="font-size:28px;font-weight:800" id="lockStatus">Guarded</div>
+                <div class="muted" id="cooldownStatus">Cooldown met</div>
+              </div>
+            </div>
+
+            <div class="control-grid">
+              <div class="box">
+                <div class="label">Emergency Lock</div>
+                <div class="muted" style="margin:8px 0 12px">Sets gambling cap to zero right now.</div>
+                <button class="btn danger" style="width:100%" id="emergencyBtn2">Activate</button>
+              </div>
+              <div class="box">
+                <div class="label">Current Streak</div>
+                <div style="font-size:28px;font-weight:800" id="streakDays">0 days</div>
+                <div class="muted" id="lastBetText">No gambling transactions logged.</div>
+              </div>
+              <div class="box">
+                <div class="label">Keep in 1 Year</div>
+                <div style="font-size:28px;font-weight:800" id="keepOneYear">$0</div>
+                <div class="muted">What you could preserve in the next 12 months.</div>
+              </div>
+              <div class="box">
+                <div class="label">Invested Instead</div>
+                <div style="font-size:28px;font-weight:800" id="investedThreeYears">$0</div>
+                <div class="muted">Approximate 3-year value if redirected to investing.</div>
+              </div>
+            </div>
+
+            <div class="box">
+              <div class="split mobile-stack" style="margin-bottom:12px">
+                <div>
+                  <div style="font-weight:800">Deposit Lock Prompt</div>
+                  <div class="muted">Adds friction before any gambling spend is logged.</div>
+                </div>
+                <button class="btn" id="toggleDepositLock">On</button>
+              </div>
+              <div class="grid2">
+                <div class="field"><label>Reminder Message</label><input id="depositReminder" /></div>
+                <div class="field"><label>Wait Minutes</label><input id="depositWait" type="number" min="0" /></div>
+              </div>
+            </div>
+
+            <div class="grid3">
+              <div class="box soft">
+                <div class="label">All-time gambling spend</div>
+                <div style="font-size:28px;font-weight:800" id="allTimeGambling">$0</div>
+              </div>
+              <div class="box soft">
+                <div class="label">1-year invested instead</div>
+                <div style="font-size:28px;font-weight:800" id="investedOneYear">$0</div>
+              </div>
+              <div class="box soft">
+                <div class="label">3-year invested instead</div>
+                <div style="font-size:28px;font-weight:800" id="investedThreeYears2">$0</div>
+              </div>
+            </div>
+
+            <div class="grid3">
+              <div class="field"><label>Monthly Gambling Cap</label><input type="number" id="gamblingMonthlyCap" step="0.01" /></div>
+              <div class="field"><label>Cooldown Days</label><input type="number" id="gamblingCooldownDays" min="0" /></div>
+              <div class="field"><label>Investment Return %</label><input type="number" id="investmentReturnRate" step="0.1" /></div>
+            </div>
+
+            <div class="field"><label>Main Reason</label><input id="mainReason" /></div>
+
+            <div class="box">
+              <div style="font-weight:800;margin-bottom:10px">Reflection Log</div>
+              <div class="row" style="margin-bottom:12px">
+                <input id="reflectionInput" placeholder="Write what triggered you or what helped you stop" />
+                <button class="btn" id="addReflectionBtn">Save</button>
+              </div>
+              <div id="reflectionList" class="form-grid"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">Blockers</div>
+          <div class="card-body">
+            <div class="row" style="margin-bottom:12px">
+              <input id="newBlocker" placeholder="Add blocker step" />
+              <button class="btn" id="addBlockerBtn">Add</button>
+            </div>
+            <div id="blockerList" class="form-grid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal" id="depositModal">
+    <div class="modal-card">
+      <div style="font-size:20px;font-weight:800">Deposit Lock Prompt</div>
+      <p class="muted" id="modalReminder" style="margin-top:10px"></p>
+      <div style="margin-top:16px" class="box soft">
+        <div class="muted" id="modalWait"></div>
+        <div class="muted" id="modalReason" style="margin-top:8px"></div>
+        <div class="muted" id="modalContact" style="margin-top:8px"></div>
+      </div>
+      <div class="row" style="margin-top:18px">
+        <button class="btn" id="cancelDepositBtn" style="flex:1">Cancel</button>
+        <button class="btn danger" id="confirmDepositBtn" style="flex:1">Log Anyway</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const STORAGE_KEY = "budget-guard-final-cross-device-v1";
+const today = new Date().toISOString().slice(0,10);
+const defaultData = {
+  reflections: [],
+  settings: {
+    startingBalance: 2500,
+    monthlyIncome: 5200,
+    monthlyFixedExpenses: 2200,
+    monthlySavingsGoal: 1000,
+    forecastMonths: 12,
+    gamblingMonthlyCap: 150,
+    gamblingCooldownDays: 7,
+    investmentReturnRate: 8
+  },
+  categories: ["Rent","Utilities","Car","Food","Insurance","Debt","Entertainment","Shopping","Travel","Savings","Gambling","Other"],
+  budgets: {
+    Rent:1600, Utilities:250, Car:400, Food:500, Insurance:250, Debt:300,
+    Entertainment:150, Shopping:200, Travel:150, Savings:1000, Gambling:150, Other:200
+  },
+  stopGambling: {
+    enabled: true,
+    emergencyLock: false,
+    reason: "Keep more money and stop impulse bets.",
+    blockers: [
+      "Uninstall betting apps",
+      "Turn on sportsbook self-exclusion",
+      "Text someone before depositing",
+      "24-hour wait before any gambling spend"
+    ],
+    depositLock: {
+      enabled: true,
+      reminder: "This deposit delays my goals and feeds impulse spending.",
+      waitMinutes: 30,
+      accountabilityName: "Trusted person"
+    }
+  },
+  transactions: [
+    { id: 1, date: today, type: "income", category: "Other", name: "Paycheck", amount: 2600 },
+    { id: 2, date: today, type: "expense", category: "Rent", name: "Monthly Rent", amount: 1600 },
+    { id: 3, date: today, type: "expense", category: "Food", name: "Groceries", amount: 120 },
+    { id: 4, date: today, type: "expense", category: "Gambling", name: "Sportsbook Deposit", amount: 40 }
+  ]
+};
+
+let data = loadData();
+let selectedMonth = getLatestMonth();
+let pendingTransaction = null;
+let barChart, pieChart, lineChart;
+let deferredPrompt = null;
+
+function currency(v){
+  return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(Number(v||0));
+}
+function monthKey(dateString){
+  const d = new Date(dateString);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+}
+function monthLabelFromKey(key){
+  const [year,month] = key.split("-");
+  return new Date(Number(year), Number(month)-1, 1).toLocaleDateString("en-US",{month:"short",year:"numeric"});
+}
+function addMonths(baseDate, count){
+  const d = new Date(baseDate);
+  d.setMonth(d.getMonth()+count);
+  return d;
+}
+function loadData(){
+  try{
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved ? JSON.parse(saved) : structuredClone(defaultData);
+  }catch{
+    return structuredClone(defaultData);
+  }
+}
+function saveData(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+function getLatestMonth(){
+  const months = data.transactions.map(t=>monthKey(t.date)).sort();
+  return months.length ? months[months.length-1] : monthKey(today);
+}
+function getMonthTransactions(){
+  const term = (document.getElementById("searchTransactions")?.value || "").trim().toLowerCase();
+  return data.transactions
+    .filter(t=>monthKey(t.date)===selectedMonth)
+    .filter(t=>!term || t.name.toLowerCase().includes(term))
+    .sort((a,b)=>new Date(b.date)-new Date(a.date));
+}
+function getTotals(){
+  const list = data.transactions.filter(t=>monthKey(t.date)===selectedMonth);
+  const income = list.filter(t=>t.type==="income").reduce((s,t)=>s+Number(t.amount),0);
+  const expenses = list.filter(t=>t.type==="expense").reduce((s,t)=>s+Number(t.amount),0);
+  return { income, expenses, net: income-expenses };
+}
+function getCategorySpend(){
+  const list = data.transactions.filter(t=>monthKey(t.date)===selectedMonth);
+  return data.categories.map(category=>{
+    const spent = list.filter(t=>t.type==="expense" && t.category===category).reduce((s,t)=>s+Number(t.amount),0);
+    const budget = Number(data.budgets[category]||0);
+    return { category, spent, budget, pct: budget>0 ? Math.min((spent/budget)*100,100) : 0 };
+  });
+}
+function getChartData(){
+  const grouped = {};
+  data.transactions.forEach(t=>{
+    const key = monthKey(t.date);
+    if(!grouped[key]) grouped[key] = { month: monthLabelFromKey(key), income:0, expenses:0, key };
+    grouped[key][t.type==="income" ? "income" : "expenses"] += Number(t.amount);
+  });
+  return Object.values(grouped).sort((a,b)=>a.key.localeCompare(b.key)).slice(-8).map(x=>({...x, net:x.income-x.expenses}));
+}
+function getForecastData(){
+  const chartData = getChartData();
+  const currentBalance = Number(data.settings.startingBalance||0) + chartData.reduce((s,m)=>s+m.net,0);
+  let running = currentBalance;
+  return Array.from({length:Number(data.settings.forecastMonths||12)}).map((_,i)=>{
+    const date = addMonths(new Date(), i+1);
+    const month = date.toLocaleDateString("en-US",{month:"short",year:"numeric"});
+    const net = Number(data.settings.monthlyIncome||0) - Number(data.settings.monthlyFixedExpenses||0) - Number(data.settings.monthlySavingsGoal||0);
+    running += net;
+    return { month, projectedBalance: Math.round(running), projectedNet: Math.round(net) };
+  });
+}
+function getGamblingStats(){
+  const baseMonthList = data.transactions.filter(t=>monthKey(t.date)===selectedMonth);
+  const monthlyGamblingSpend = baseMonthList.filter(t=>t.type==="expense" && t.category==="Gambling").reduce((s,t)=>s+Number(t.amount),0);
+  const allTimeGamblingSpend = data.transactions.filter(t=>t.type==="expense" && t.category==="Gambling").reduce((s,t)=>s+Number(t.amount),0);
+  const cap = Number(data.settings.gamblingMonthlyCap||0);
+  const pct = cap>0 ? Math.min((monthlyGamblingSpend / cap) * 100, 100) : 0;
+  const lastGambling = [...data.transactions].filter(t=>t.type==="expense" && t.category==="Gambling").sort((a,b)=>new Date(b.date)-new Date(a.date))[0];
+  const daysSinceLastBet = lastGambling ? Math.floor((new Date().setHours(0,0,0,0) - new Date(lastGambling.date).setHours(0,0,0,0))/86400000) : null;
+  const cooldownMet = daysSinceLastBet===null || daysSinceLastBet >= Number(data.settings.gamblingCooldownDays||0);
+  const annualRate = Number(data.settings.investmentReturnRate||8)/100;
+  const yearlyKeep = monthlyGamblingSpend * 12;
+  return {
+    monthlyGamblingSpend,
+    allTimeGamblingSpend,
+    cap,
+    pct,
+    lastGambling,
+    daysSinceLastBet,
+    cooldownMet,
+    savedIfStoppedForYear: yearlyKeep,
+    investedOneYear: yearlyKeep * (1 + annualRate),
+    investedThreeYears: yearlyKeep * ((1 + annualRate) ** 3),
+    streakDays: daysSinceLastBet ?? 0
+  };
+}
+function populateCategorySelects(){
+  const categorySelect = document.getElementById("tCategory");
+  categorySelect.innerHTML = data.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+}
+function populateMonthPicker(){
+  const months = Array.from(new Set([...data.transactions.map(t=>monthKey(t.date)), selectedMonth])).sort().reverse();
+  const picker = document.getElementById("monthPicker");
+  picker.innerHTML = months.map(m=>`<option value="${m}" ${m===selectedMonth?"selected":""}>${monthLabelFromKey(m)}</option>`).join("");
+}
+function renderStats(){
+  const totals = getTotals();
+  document.getElementById("statIncome").textContent = currency(totals.income);
+  document.getElementById("statExpenses").textContent = currency(totals.expenses);
+  document.getElementById("statNet").textContent = currency(totals.net);
+  document.getElementById("statStart").textContent = currency(data.settings.startingBalance);
+  const pct = Math.round((totals.expenses / Math.max(Number(data.settings.monthlyIncome||1),1))*100);
+  document.getElementById("budgetUsedPct").textContent = `${pct}%`;
+  document.getElementById("budgetUsedBar").style.width = `${Math.min(pct,100)}%`;
+  document.getElementById("plannedIncome").textContent = currency(data.settings.monthlyIncome);
+  document.getElementById("plannedSpent").textContent = currency(totals.expenses);
+  document.getElementById("plannedRemaining").textContent = currency(Number(data.settings.monthlyIncome||0)-totals.expenses);
+  document.getElementById("plannedGoal").textContent = currency(data.settings.monthlySavingsGoal);
+}
+function renderBudgetByCategory(){
+  const wrap = document.getElementById("budgetByCategory");
+  const rows = getCategorySpend().map(item=>`
+    <div class="budget-line">
+      <div class="split tiny" style="font-size:14px"><span>${escapeHtml(item.category)}</span><strong>${currency(item.spent)} / ${currency(item.budget)}</strong></div>
+      <div class="progress"><div class="bar" style="width:${item.pct}%"></div></div>
+    </div>`).join("");
+  wrap.innerHTML = rows || `<div class="muted">No category data yet.</div>`;
+}
+function renderTransactions(){
+  const list = getMonthTransactions();
+  const wrap = document.getElementById("transactionList");
+  if(!list.length){
+    wrap.innerHTML = `<div class="muted">No transactions for this month yet.</div>`;
+    return;
+  }
+  wrap.innerHTML = list.map(t=>`
+    <div class="item">
+      <div>
+        <div style="font-weight:800">${escapeHtml(t.name)}</div>
+        <div class="tiny">${escapeHtml(t.category)} • ${t.date} • ${t.type}</div>
+      </div>
+      <div class="row" style="align-items:center">
+        <div class="amt ${t.type}">${t.type==="expense"?"-":"+"}${currency(t.amount)}</div>
+        <button class="danger-link" onclick="deleteTransaction(${t.id})">Delete</button>
+      </div>
+    </div>`).join("");
+}
+function renderBudgetEditor(){
+  const wrap = document.getElementById("budgetEditor");
+  wrap.innerHTML = data.categories.map(c=>`
+    <div class="box">
+      <div style="font-weight:700;margin-bottom:10px">${escapeHtml(c)}</div>
+      <input type="number" step="0.01" value="${Number(data.budgets[c]||0)}" onchange="updateBudget('${encodeURIComponent(c)}', this.value)" />
+    </div>`).join("");
+}
+function renderSettings(){
+  ["startingBalance","monthlyIncome","monthlyFixedExpenses","monthlySavingsGoal","forecastMonths","gamblingMonthlyCap","gamblingCooldownDays","investmentReturnRate"].forEach(id=>{
+    document.getElementById(id).value = data.settings[id] ?? "";
+  });
+  document.getElementById("mainReason").value = data.stopGambling.reason || "";
+  document.getElementById("depositReminder").value = data.stopGambling.depositLock?.reminder || "";
+  document.getElementById("depositWait").value = data.stopGambling.depositLock?.waitMinutes || 0;
+  document.getElementById("toggleDepositLock").textContent = data.stopGambling.depositLock?.enabled ? "On" : "Off";
+  document.getElementById("tDate").value = today;
+}
+function renderForecastGrid(){
+  const rows = getForecastData();
+  const wrap = document.getElementById("forecastGrid");
+  wrap.innerHTML = rows.map(r=>`
+    <div class="box">
+      <div class="tiny">${r.month}</div>
+      <div style="font-size:22px;font-weight:800;margin-top:4px">${currency(r.projectedBalance)}</div>
+      <div class="muted" style="font-size:14px">Net: ${currency(r.projectedNet)}</div>
+    </div>`).join("");
+  const monthlyNet = Number(data.settings.monthlyIncome||0) - Number(data.settings.monthlyFixedExpenses||0) - Number(data.settings.monthlySavingsGoal||0);
+  document.getElementById("projectedMonthlyNet").textContent = currency(monthlyNet);
+  document.getElementById("endingBalance").textContent = currency(rows.at(-1)?.projectedBalance || 0);
+}
+function renderControl(){
+  const g = getGamblingStats();
+  document.getElementById("gamblingThisMonth").textContent = currency(g.monthlyGamblingSpend);
+  document.getElementById("gamblingCapLabel").textContent = `Cap: ${currency(g.cap)}`;
+  document.getElementById("gamblingCapBar").style.width = `${g.pct}%`;
+  document.getElementById("lockStatus").textContent = data.stopGambling.emergencyLock ? "Locked" : data.stopGambling.enabled ? "Guarded" : "Off";
+  document.getElementById("cooldownStatus").textContent = `Cooldown ${g.cooldownMet ? "met" : "not met"}`;
+  document.getElementById("streakDays").textContent = `${g.streakDays} days`;
+  document.getElementById("lastBetText").textContent = g.lastGambling ? `${g.daysSinceLastBet} days since last gambling entry.` : "No gambling transactions logged.";
+  document.getElementById("keepOneYear").textContent = currency(g.savedIfStoppedForYear);
+  document.getElementById("investedThreeYears").textContent = currency(g.investedThreeYears);
+  document.getElementById("allTimeGambling").textContent = currency(g.allTimeGamblingSpend);
+  document.getElementById("investedOneYear").textContent = currency(g.investedOneYear);
+  document.getElementById("investedThreeYears2").textContent = currency(g.investedThreeYears);
+
+  document.getElementById("blockerList").innerHTML = (data.stopGambling.blockers || []).map((b, i)=>`
+    <div class="item">
+      <div>${escapeHtml(b)}</div>
+      <button class="danger-link" onclick="removeBlocker(${i})">Delete</button>
+    </div>`).join("");
+
+  const reflections = data.reflections || [];
+  document.getElementById("reflectionList").innerHTML = reflections.length ? reflections.map(r=>`
+    <div class="box soft">
+      <div>${escapeHtml(r.text)}</div>
+      <div class="tiny" style="margin-top:6px">${new Date(r.createdAt).toLocaleString()}</div>
+    </div>`).join("") : `<div class="muted">No reflections yet.</div>`;
+}
+function renderCharts(){
+  const chartData = getChartData();
+  const pieData = getCategorySpend().filter(c=>c.spent>0);
+  const forecastData = getForecastData();
+  if(barChart) barChart.destroy();
+  if(pieChart) pieChart.destroy();
+  if(lineChart) lineChart.destroy();
+
+  barChart = new Chart(document.getElementById('barChart'), {
+    type: 'bar',
+    data: {
+      labels: chartData.map(x=>x.month),
+      datasets: [
+        { label: 'Income', data: chartData.map(x=>x.income), borderRadius: 8 },
+        { label: 'Expenses', data: chartData.map(x=>x.expenses), borderRadius: 8 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio:false, plugins: { legend: { position:'bottom' } } }
+  });
+  pieChart = new Chart(document.getElementById('pieChart'), {
+    type: 'pie',
+    data: { labels: pieData.map(x=>x.category), datasets: [{ data: pieData.map(x=>x.spent) }] },
+    options: { responsive: true, maintainAspectRatio:false, plugins: { legend: { position:'bottom' } } }
+  });
+  lineChart = new Chart(document.getElementById('lineChart'), {
+    type: 'line',
+    data: { labels: forecastData.map(x=>x.month), datasets: [{ label: 'Projected Balance', data: forecastData.map(x=>x.projectedBalance), tension:.3 }] },
+    options: { responsive: true, maintainAspectRatio:false, plugins: { legend: { position:'bottom' } } }
+  });
+}
+function renderAll(){
+  populateCategorySelects();
+  populateMonthPicker();
+  renderStats();
+  renderBudgetByCategory();
+  renderTransactions();
+  renderBudgetEditor();
+  renderSettings();
+  renderForecastGrid();
+  renderControl();
+  renderCharts();
+  saveData();
+}
+function addTransaction(){
+  const date = document.getElementById("tDate").value;
+  const type = document.getElementById("tType").value;
+  const category = document.getElementById("tCategory").value;
+  const name = document.getElementById("tName").value.trim();
+  const amount = Number(document.getElementById("tAmount").value);
+  if(!name || !amount) return alert("Enter a name and amount.");
+  const next = { id: Date.now(), date, type, category, name, amount };
+  if(type === "expense" && category === "Gambling" && data.stopGambling.depositLock?.enabled){
+    pendingTransaction = next;
+    document.getElementById("modalReminder").textContent = data.stopGambling.depositLock?.reminder || "Pause before logging this gambling spend.";
+    document.getElementById("modalWait").textContent = `Wait target: ${data.stopGambling.depositLock?.waitMinutes || 0} minutes`;
+    document.getElementById("modalReason").textContent = `Reason: ${data.stopGambling.reason || ""}`;
+    document.getElementById("modalContact").textContent = `Accountability contact: ${data.stopGambling.depositLock?.accountabilityName || "Trusted person"}`;
+    document.getElementById("depositModal").classList.add("show");
+    return;
+  }
+  data.transactions.unshift(next);
+  selectedMonth = monthKey(date);
+  document.getElementById("tName").value = "";
+  document.getElementById("tAmount").value = "";
+  renderAll();
+}
+function confirmPendingTransaction(){
+  if(!pendingTransaction) return;
+  data.transactions.unshift(pendingTransaction);
+  selectedMonth = monthKey(pendingTransaction.date);
+  pendingTransaction = null;
+  document.getElementById("tName").value = "";
+  document.getElementById("tAmount").value = "";
+  document.getElementById("depositModal").classList.remove("show");
+  renderAll();
+}
+function deleteTransaction(id){
+  data.transactions = data.transactions.filter(t=>t.id!==id);
+  renderAll();
+}
+function updateBudget(encodedCategory, value){
+  const category = decodeURIComponent(encodedCategory);
+  data.budgets[category] = Number(value||0);
+  renderAll();
+}
+function addCategory(){
+  const input = document.getElementById("newCategory");
+  const name = input.value.trim();
+  if(!name) return;
+  if(data.categories.includes(name)) return alert("Category already exists.");
+  data.categories.push(name);
+  data.budgets[name] = 0;
+  input.value = "";
+  renderAll();
+}
+function addBlocker(){
+  const input = document.getElementById("newBlocker");
+  const name = input.value.trim();
+  if(!name) return;
+  data.stopGambling.blockers.push(name);
+  input.value = "";
+  renderAll();
+}
+function removeBlocker(index){
+  data.stopGambling.blockers = data.stopGambling.blockers.filter((_,i)=>i!==index);
+  renderAll();
+}
+function addReflection(){
+  const input = document.getElementById("reflectionInput");
+  const text = input.value.trim();
+  if(!text) return;
+  data.reflections.unshift({ id: Date.now(), text, createdAt: new Date().toISOString() });
+  input.value = "";
+  renderAll();
+}
+function updateSettings(){
+  ["startingBalance","monthlyIncome","monthlyFixedExpenses","monthlySavingsGoal","forecastMonths","gamblingMonthlyCap","gamblingCooldownDays","investmentReturnRate"].forEach(id=>{
+    data.settings[id] = Number(document.getElementById(id).value || 0);
+  });
+  data.stopGambling.reason = document.getElementById("mainReason").value;
+  data.stopGambling.depositLock.reminder = document.getElementById("depositReminder").value;
+  data.stopGambling.depositLock.waitMinutes = Number(document.getElementById("depositWait").value || 0);
+  renderAll();
+}
+function toggleDepositLock(){
+  data.stopGambling.depositLock.enabled = !data.stopGambling.depositLock.enabled;
+  renderAll();
+}
+function emergencyLock(){
+  data.settings.gamblingMonthlyCap = 0;
+  data.stopGambling.emergencyLock = true;
+  data.stopGambling.enabled = true;
+  renderAll();
+}
+function resetDemo(){
+  if(!confirm("Reset all data back to demo values?")) return;
+  data = structuredClone(defaultData);
+  selectedMonth = getLatestMonth();
+  document.getElementById("searchTransactions").value = "";
+  renderAll();
+}
+function exportData(){
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "budget-guard-data.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function importData(file){
+  const reader = new FileReader();
+  reader.onload = (e)=>{
+    try{
+      const parsed = JSON.parse(e.target.result);
+      if(!parsed.settings || !parsed.categories || !parsed.budgets || !parsed.transactions) throw new Error("Invalid file");
+      data = parsed;
+      selectedMonth = getLatestMonth();
+      renderAll();
+    }catch{
+      alert("That file could not be imported.");
+    }
+  };
+  reader.readAsText(file);
+}
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+}
+
+document.querySelectorAll(".tab").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+    document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById(btn.dataset.tab).classList.add("active");
+    window.scrollTo({top:0,behavior:"smooth"});
+  });
+});
+
+document.getElementById("addTransactionBtn").addEventListener("click", addTransaction);
+document.getElementById("monthPicker").addEventListener("change", e=>{ selectedMonth = e.target.value; renderAll(); });
+document.getElementById("searchTransactions").addEventListener("input", renderTransactions);
+document.getElementById("addCategoryBtn").addEventListener("click", addCategory);
+document.getElementById("addBlockerBtn").addEventListener("click", addBlocker);
+document.getElementById("addReflectionBtn").addEventListener("click", addReflection);
+document.getElementById("resetBtn").addEventListener("click", resetDemo);
+document.getElementById("exportBtn").addEventListener("click", exportData);
+document.getElementById("importBtn").addEventListener("click", ()=>document.getElementById("importFile").click());
+document.getElementById("importFile").addEventListener("change", e=>{ if(e.target.files[0]) importData(e.target.files[0]); });
+document.getElementById("toggleDepositLock").addEventListener("click", toggleDepositLock);
+document.getElementById("emergencyBtn").addEventListener("click", emergencyLock);
+document.getElementById("emergencyBtn2").addEventListener("click", emergencyLock);
+document.getElementById("cancelDepositBtn").addEventListener("click", ()=>{ pendingTransaction = null; document.getElementById("depositModal").classList.remove("show"); });
+document.getElementById("confirmDepositBtn").addEventListener("click", confirmPendingTransaction);
+["startingBalance","monthlyIncome","monthlyFixedExpenses","monthlySavingsGoal","forecastMonths","gamblingMonthlyCap","gamblingCooldownDays","investmentReturnRate","mainReason","depositReminder","depositWait"].forEach(id=>{
+  document.getElementById(id).addEventListener("input", updateSettings);
+});
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const btn = document.getElementById("installBtn");
+  btn.style.display = "inline-block";
+});
+document.getElementById("installBtn").addEventListener("click", async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  document.getElementById("installBtn").style.display = "none";
+});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+}
+
+renderAll();
+</script>
+</body>
+</html>
